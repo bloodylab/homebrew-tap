@@ -1,10 +1,10 @@
 cask "eargasm" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "0.1.1"
-  sha256 arm:          "d9f7b8e5ade8b47329b874660fb5a676eccf5f6567513f9f8f89b24a4ac90d05",
-         arm64_linux:  "87c441f59f5389bda5aeb2e49fb83c18f05552c461380d5520357c414999cdb1",
-         x86_64_linux: "551b8b2ed2b4af05d98392ff7522ea05f099a79785db588a7dffeb84ae2de51e"
+  version "0.1.2"
+  sha256 arm:          "b04fcf4d98d399abef5c022e5417b1c18a0625c13c2376c2c46c662ffe60fa2c",
+         arm64_linux:  "75f4f22f3f96cafa77a4219438bd568c8391e100e6b147a0e1bb6ebc92de360f",
+         x86_64_linux: "a3372f26182e6fabe77947649e89eca0536e7d012323393f06073b8b6219cebb"
 
   on_macos do
     url "https://github.com/bloodylab/eargasm/releases/download/v#{version}/Eargasm-macos-arm64.zip"
