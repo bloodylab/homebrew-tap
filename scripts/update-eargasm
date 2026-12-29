@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Refresh the cask from the latest stable Eargasm release, without publishing."""
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+
+def github(*args):
+    return subprocess.check_output(
+        ["gh", "release", *args, "--repo", "bloodylab/eargasm"], text=True
+    )
+
+
+def main():
+    release = json.loads(github("view", "--json", "tagName,isDraft,isPrerelease,assets"))
+    tag = release["tagName"]
+    if release["isDraft"] or release["isPrerelease"] or not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+        raise SystemExit("Expected a stable version tag")
+
+    sums = github("download", tag, "--pattern", "SHA256SUMS", "--output", "-").splitlines()
+    assets = {asset["name"]: asset for asset in release["assets"]}
+    cask = Path(__file__).resolve().parents[1] / "Casks" / "eargasm.rb"
+    source = cask.read_text()
+    version = re.search(r'^  version "(\d+\.\d+\.\d+)"$', source, re.M)
+    if not version or tuple(map(int, tag[1:].split("."))) < tuple(map(int, version[1].split("."))):
+        raise SystemExit("Missing cask version or unexpected downgrade")
+    updated = source.replace(version[0], f'  version "{tag[1:]}"')
+    for key, name in {
+        "arm": "Eargasm-macos-arm64.zip",
+        "arm64_linux": "Eargasm-linux-arm64.tar.gz",
+        "x86_64_linux": "Eargasm-linux-x86_64.tar.gz",
+    }.items():
+        asset = assets[name]
+        digest = asset["digest"]
+        if asset["state"] != "uploaded" or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest or ""):
+            raise SystemExit(f"Missing GitHub digest for {name}")
+        sha = digest.split(":")[1]
+        if [line for line in sums if line.endswith(f"  {name}")] != [f"{sha}  {name}"]:
+            raise SystemExit(f"Release checksum mismatch for {name}")
+        updated, count = re.subn(rf'(\b{key}: +")[0-9a-f]{{64}}"', rf'\g<1>{sha}"', updated)
+        if count != 1:
+            raise SystemExit(f"Expected one checksum for {key}")
+    if updated != source:
+        if version[1] == tag[1:]:
+            raise SystemExit("Existing release checksums changed. Inspect the release before updating.")
+        cask.write_text(updated)
+    print(f"Eargasm {tag} verified against GitHub and SHA256SUMS")
+
+
+if __name__ == "__main__":
+    main()
